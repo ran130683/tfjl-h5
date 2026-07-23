@@ -707,6 +707,193 @@ func (p *T_Role_Recharge_Data) Decode(buffer *bytes.Buffer) error {
 	return nil
 }
 
+// 服务器返回数据结构-同步角色充值数据 P_Role_SynRoleRechargeData = 2000005
+type S_Role_SynRoleRechargeData struct {
+	Data T_Role_Recharge_Data
+}
+
+func (p *S_Role_SynRoleRechargeData) Encode() []byte {
+	return p.Data.Encode()
+}
+
+func (p *S_Role_SynRoleRechargeData) Decode(buffer *bytes.Buffer) error {
+	return p.Data.Decode(buffer)
+}
+
+type T_RandShopPositionData struct {
+	ShopItemID     int32
+	BuyNum         int32
+	ReplaceNeedNum int32
+}
+
+func (p *T_RandShopPositionData) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.ShopItemID)
+	binary.Write(buffer, binary.LittleEndian, p.BuyNum)
+	binary.Write(buffer, binary.LittleEndian, p.ReplaceNeedNum)
+	return buffer.Bytes()
+}
+
+func (p *T_RandShopPositionData) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 12 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.ShopItemID)
+	binary.Read(buffer, binary.LittleEndian, &p.BuyNum)
+	binary.Read(buffer, binary.LittleEndian, &p.ReplaceNeedNum)
+	return nil
+}
+
+type T_RandShopIDData struct {
+	Positions     map[int32]T_RandShopPositionData
+	DayRefreshNum int32
+	DayCDTime     int32
+}
+
+func (p *T_RandShopIDData) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, uint32(len(p.Positions)))
+	for k, v := range p.Positions {
+		binary.Write(buffer, binary.LittleEndian, k)
+		buffer.Write(v.Encode())
+	}
+	binary.Write(buffer, binary.LittleEndian, p.DayRefreshNum)
+	binary.Write(buffer, binary.LittleEndian, p.DayCDTime)
+	return buffer.Bytes()
+}
+
+func (p *T_RandShopIDData) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	var positionsLen uint32
+	binary.Read(buffer, binary.LittleEndian, &positionsLen)
+	if uint32(buffer.Len()) < positionsLen*16+8 {
+		return errors.New("message length error")
+	}
+	p.Positions = make(map[int32]T_RandShopPositionData, positionsLen)
+	for i := uint32(0); i < positionsLen; i++ {
+		var key int32
+		binary.Read(buffer, binary.LittleEndian, &key)
+		var value T_RandShopPositionData
+		if err := value.Decode(buffer); err != nil {
+			return err
+		}
+		p.Positions[key] = value
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.DayRefreshNum)
+	binary.Read(buffer, binary.LittleEndian, &p.DayCDTime)
+	return nil
+}
+
+// 服务器返回数据结构-同步随机商店数据 P_Role_SynRandShopData = 2000062
+type S_Role_SynRandShopData struct {
+	ShopID   int32
+	ShopData T_RandShopIDData
+}
+
+func (p *S_Role_SynRandShopData) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.ShopID)
+	buffer.Write(p.ShopData.Encode())
+	return buffer.Bytes()
+}
+
+func (p *S_Role_SynRandShopData) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.ShopID)
+	return p.ShopData.Decode(buffer)
+}
+
+type T_RandRechargeUnit struct {
+	BuyNum int32
+}
+
+func (p *T_RandRechargeUnit) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.BuyNum)
+	return buffer.Bytes()
+}
+
+func (p *T_RandRechargeUnit) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.BuyNum)
+	return nil
+}
+
+type T_RandRechargeGroup struct {
+	GroupID           int32
+	NextRefreshCDTime int32
+	Units             map[int32]T_RandRechargeUnit
+	DayHandRefreshNum int32
+	NextHandRefreshCD int32
+}
+
+func (p *T_RandRechargeGroup) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.GroupID)
+	binary.Write(buffer, binary.LittleEndian, p.NextRefreshCDTime)
+	binary.Write(buffer, binary.LittleEndian, uint32(len(p.Units)))
+	for k, v := range p.Units {
+		binary.Write(buffer, binary.LittleEndian, k)
+		buffer.Write(v.Encode())
+	}
+	binary.Write(buffer, binary.LittleEndian, p.DayHandRefreshNum)
+	binary.Write(buffer, binary.LittleEndian, p.NextHandRefreshCD)
+	return buffer.Bytes()
+}
+
+func (p *T_RandRechargeGroup) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 12 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.GroupID)
+	binary.Read(buffer, binary.LittleEndian, &p.NextRefreshCDTime)
+	var unitsLen uint32
+	binary.Read(buffer, binary.LittleEndian, &unitsLen)
+	if uint32(buffer.Len()) < unitsLen*8+8 {
+		return errors.New("message length error")
+	}
+	p.Units = make(map[int32]T_RandRechargeUnit, unitsLen)
+	for i := uint32(0); i < unitsLen; i++ {
+		var key int32
+		var value T_RandRechargeUnit
+		binary.Read(buffer, binary.LittleEndian, &key)
+		if err := value.Decode(buffer); err != nil {
+			return err
+		}
+		p.Units[key] = value
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.DayHandRefreshNum)
+	binary.Read(buffer, binary.LittleEndian, &p.NextHandRefreshCD)
+	return nil
+}
+
+// 服务器返回数据结构-同步随机充值礼包数据 P_Role_SynRandRechargeData = 2000067
+type S_Role_SynRandRechargeData struct {
+	GroupID   int32
+	GroupData T_RandRechargeGroup
+}
+
+func (p *S_Role_SynRandRechargeData) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.GroupID)
+	buffer.Write(p.GroupData.Encode())
+	return buffer.Bytes()
+}
+
+func (p *S_Role_SynRandRechargeData) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.GroupID)
+	return p.GroupData.Decode(buffer)
+}
+
 type T_Role_Item_Compensate struct {
 	ItemNum       int32
 	CompensateVec []T_Reward
@@ -3040,6 +3227,364 @@ func (p *C_Role_Cost_Get) Decode(buffer *bytes.Buffer, key uint8) error {
 	return nil
 }
 
+type C_Role_GetRandShop struct {
+	ShopID int32
+}
+
+func (p *C_Role_GetRandShop) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.ShopID)
+	return buffer.Bytes()
+}
+
+func (p *C_Role_GetRandShop) Decode(buffer *bytes.Buffer, key uint8) error {
+	if key != 0 {
+		for i := 0; i < buffer.Len(); i++ {
+			buffer.Bytes()[i] ^= byte(key)
+		}
+	}
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.ShopID)
+	return nil
+}
+
+type S_Role_GetRandShop struct {
+	ShopID int32
+}
+
+func (p *S_Role_GetRandShop) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.ShopID)
+	return buffer.Bytes()
+}
+
+func (p *S_Role_GetRandShop) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.ShopID)
+	return nil
+}
+
+type C_Role_RandShopBuy struct {
+	ShopID       int32
+	ShopPosition int32
+	ShopItemID   int32
+}
+
+func (p *C_Role_RandShopBuy) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.ShopID)
+	binary.Write(buffer, binary.LittleEndian, p.ShopPosition)
+	binary.Write(buffer, binary.LittleEndian, p.ShopItemID)
+	return buffer.Bytes()
+}
+
+func (p *C_Role_RandShopBuy) Decode(buffer *bytes.Buffer, key uint8) error {
+	if key != 0 {
+		for i := 0; i < buffer.Len(); i++ {
+			buffer.Bytes()[i] ^= byte(key)
+		}
+	}
+	if buffer.Len() < 12 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.ShopID)
+	binary.Read(buffer, binary.LittleEndian, &p.ShopPosition)
+	binary.Read(buffer, binary.LittleEndian, &p.ShopItemID)
+	return nil
+}
+
+type S_Role_RandShopBuy struct {
+	Errorcode int32
+	Prize     []T_Reward
+}
+
+func (p *S_Role_RandShopBuy) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.Errorcode)
+	binary.Write(buffer, binary.LittleEndian, uint32(len(p.Prize)))
+	for _, v := range p.Prize {
+		buffer.Write(v.Encode())
+	}
+	return buffer.Bytes()
+}
+
+func (p *S_Role_RandShopBuy) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 8 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.Errorcode)
+	var prizeLen uint32
+	binary.Read(buffer, binary.LittleEndian, &prizeLen)
+	p.Prize = make([]T_Reward, prizeLen)
+	for i := uint32(0); i < prizeLen; i++ {
+		if err := p.Prize[i].Decode(buffer); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type C_Role_RandShopRefresh struct {
+	ShopID int32
+}
+
+func (p *C_Role_RandShopRefresh) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.ShopID)
+	return buffer.Bytes()
+}
+
+func (p *C_Role_RandShopRefresh) Decode(buffer *bytes.Buffer, key uint8) error {
+	if key != 0 {
+		for i := 0; i < buffer.Len(); i++ {
+			buffer.Bytes()[i] ^= byte(key)
+		}
+	}
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.ShopID)
+	return nil
+}
+
+type S_Role_RandShopRefresh struct {
+	Errorcode int32
+}
+
+func (p *S_Role_RandShopRefresh) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.Errorcode)
+	return buffer.Bytes()
+}
+
+func (p *S_Role_RandShopRefresh) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.Errorcode)
+	return nil
+}
+
+type C_Role_GetRandRecharge struct {
+	GroupID int32
+}
+
+func (p *C_Role_GetRandRecharge) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.GroupID)
+	return buffer.Bytes()
+}
+
+func (p *C_Role_GetRandRecharge) Decode(buffer *bytes.Buffer, key uint8) error {
+	if key != 0 {
+		for i := 0; i < buffer.Len(); i++ {
+			buffer.Bytes()[i] ^= byte(key)
+		}
+	}
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.GroupID)
+	return nil
+}
+
+type S_Role_GetRandRecharge struct {
+	GroupID int32
+}
+
+func (p *S_Role_GetRandRecharge) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.GroupID)
+	return buffer.Bytes()
+}
+
+func (p *S_Role_GetRandRecharge) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.GroupID)
+	return nil
+}
+
+type C_Role_RandRechargeRefresh struct {
+	GroupID int32
+}
+
+func (p *C_Role_RandRechargeRefresh) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.GroupID)
+	return buffer.Bytes()
+}
+
+func (p *C_Role_RandRechargeRefresh) Decode(buffer *bytes.Buffer, key uint8) error {
+	if key != 0 {
+		for i := 0; i < buffer.Len(); i++ {
+			buffer.Bytes()[i] ^= byte(key)
+		}
+	}
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.GroupID)
+	return nil
+}
+
+type S_Role_RandRechargeRefresh struct {
+	Errorcode int32
+	GroupID   int32
+}
+
+func (p *S_Role_RandRechargeRefresh) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.Errorcode)
+	binary.Write(buffer, binary.LittleEndian, p.GroupID)
+	return buffer.Bytes()
+}
+
+func (p *S_Role_RandRechargeRefresh) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 8 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.Errorcode)
+	binary.Read(buffer, binary.LittleEndian, &p.GroupID)
+	return nil
+}
+
+type C_Role_Get_Server_Time struct{}
+
+func (p *C_Role_Get_Server_Time) Encode() []byte { return nil }
+
+func (p *C_Role_Get_Server_Time) Decode(buffer *bytes.Buffer, key uint8) error { return nil }
+
+type S_Role_Get_Server_Time struct {
+	TGameTime T_Game_Time
+}
+
+func (p *S_Role_Get_Server_Time) Encode() []byte {
+	return p.TGameTime.Encode()
+}
+
+func (p *S_Role_Get_Server_Time) Decode(buffer *bytes.Buffer) error {
+	return p.TGameTime.Decode(buffer)
+}
+
+type T_LuckyGiftData struct {
+	TimeID     int32
+	RechargeID int32
+	LastTime   int32
+	SelectID   int32
+	IsBuy      bool
+}
+
+func (p *T_LuckyGiftData) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.TimeID)
+	binary.Write(buffer, binary.LittleEndian, p.RechargeID)
+	binary.Write(buffer, binary.LittleEndian, p.LastTime)
+	binary.Write(buffer, binary.LittleEndian, p.SelectID)
+	binary.Write(buffer, binary.LittleEndian, p.IsBuy)
+	return buffer.Bytes()
+}
+
+func (p *T_LuckyGiftData) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 17 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.TimeID)
+	binary.Read(buffer, binary.LittleEndian, &p.RechargeID)
+	binary.Read(buffer, binary.LittleEndian, &p.LastTime)
+	binary.Read(buffer, binary.LittleEndian, &p.SelectID)
+	binary.Read(buffer, binary.LittleEndian, &p.IsBuy)
+	return nil
+}
+
+type C_Role_SynLuckyGift struct{}
+
+func (p *C_Role_SynLuckyGift) Encode() []byte { return nil }
+
+func (p *C_Role_SynLuckyGift) Decode(buffer *bytes.Buffer, key uint8) error { return nil }
+
+type S_Role_SynLuckyGift struct {
+	LuckyGifts []T_LuckyGiftData
+}
+
+func (p *S_Role_SynLuckyGift) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, uint32(len(p.LuckyGifts)))
+	for _, v := range p.LuckyGifts {
+		buffer.Write(v.Encode())
+	}
+	return buffer.Bytes()
+}
+
+func (p *S_Role_SynLuckyGift) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	var giftLen uint32
+	binary.Read(buffer, binary.LittleEndian, &giftLen)
+	if uint32(buffer.Len()) < giftLen*17 {
+		return errors.New("message length error")
+	}
+	p.LuckyGifts = make([]T_LuckyGiftData, giftLen)
+	for i := uint32(0); i < giftLen; i++ {
+		if err := p.LuckyGifts[i].Decode(buffer); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type C_Role_SelectLuckyGift struct {
+	TimeID   int32
+	SelectID int32
+}
+
+func (p *C_Role_SelectLuckyGift) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.TimeID)
+	binary.Write(buffer, binary.LittleEndian, p.SelectID)
+	return buffer.Bytes()
+}
+
+func (p *C_Role_SelectLuckyGift) Decode(buffer *bytes.Buffer, key uint8) error {
+	if key != 0 {
+		for i := 0; i < buffer.Len(); i++ {
+			buffer.Bytes()[i] ^= byte(key)
+		}
+	}
+	if buffer.Len() < 8 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.TimeID)
+	binary.Read(buffer, binary.LittleEndian, &p.SelectID)
+	return nil
+}
+
+type S_Role_SelectLuckyGift struct {
+	Errorcode int32
+	LuckyGift T_LuckyGiftData
+}
+
+func (p *S_Role_SelectLuckyGift) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.Errorcode)
+	buffer.Write(p.LuckyGift.Encode())
+	return buffer.Bytes()
+}
+
+func (p *S_Role_SelectLuckyGift) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 21 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.Errorcode)
+	return p.LuckyGift.Decode(buffer)
+}
+
 // 客户端请求数据结构-战车皮肤更换
 type C_Role_Car_Skin_Change struct {
 	SkinId int32
@@ -3061,6 +3606,20 @@ func (p *C_Role_Car_Skin_Change) Decode(buffer *bytes.Buffer, key uint8) error {
 		return errors.New("message length error")
 	}
 	binary.Read(buffer, binary.LittleEndian, &p.SkinId)
+	return nil
+}
+
+// 客户端请求数据结构-发送卡组血量到服务器
+type C_Role_SendCarHpToServer struct{}
+
+func (p *C_Role_SendCarHpToServer) Encode() []byte { return nil }
+
+func (p *C_Role_SendCarHpToServer) Decode(buffer *bytes.Buffer, key uint8) error {
+	if key != 0 {
+		for i := 0; i < buffer.Len(); i++ {
+			buffer.Bytes()[i] ^= byte(key)
+		}
+	}
 	return nil
 }
 
@@ -3128,7 +3687,7 @@ func (p *C_Role_SetBattleArrayName) Decode(buffer *bytes.Buffer, key uint8) erro
 // 客户端请求数据结构-战车链接
 type C_Role_CarLink struct {
 	MasterCarID int32
-	HelpCarID int32
+	HelpCarID   int32
 }
 
 func (p *C_Role_CarLink) Encode() []byte {
@@ -3150,6 +3709,397 @@ func (p *C_Role_CarLink) Decode(buffer *bytes.Buffer, key uint8) error {
 	}
 	binary.Read(buffer, binary.LittleEndian, &p.MasterCarID)
 	binary.Read(buffer, binary.LittleEndian, &p.HelpCarID)
+	return nil
+}
+
+// 客户端请求数据结构-领取任务奖励
+type C_Role_TakeTask struct {
+	TaskID  int32
+	IsExtra bool
+}
+
+func (p *C_Role_TakeTask) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.TaskID)
+	binary.Write(buffer, binary.LittleEndian, p.IsExtra)
+	return buffer.Bytes()
+}
+
+func (p *C_Role_TakeTask) Decode(buffer *bytes.Buffer, key uint8) error {
+	if key != 0 {
+		for i := 0; i < buffer.Len(); i++ {
+			buffer.Bytes()[i] ^= byte(key)
+		}
+	}
+	if buffer.Len() < 5 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.TaskID)
+	binary.Read(buffer, binary.LittleEndian, &p.IsExtra)
+	return nil
+}
+
+// 客户端请求数据结构-任务增加进度
+type C_Role_ClientTaskAddCount struct {
+	TaskID int32
+	Count  int32
+}
+
+func (p *C_Role_ClientTaskAddCount) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.TaskID)
+	binary.Write(buffer, binary.LittleEndian, p.Count)
+	return buffer.Bytes()
+}
+
+func (p *C_Role_ClientTaskAddCount) Decode(buffer *bytes.Buffer, key uint8) error {
+	if key != 0 {
+		for i := 0; i < buffer.Len(); i++ {
+			buffer.Bytes()[i] ^= byte(key)
+		}
+	}
+	if buffer.Len() < 8 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.TaskID)
+	binary.Read(buffer, binary.LittleEndian, &p.Count)
+	return nil
+}
+
+type C_Role_ClientTaskUpdateCount = C_Role_ClientTaskAddCount
+
+type C_Role_ClientTaskAddAdvert struct {
+	AdvertID int32
+}
+
+func (p *C_Role_ClientTaskAddAdvert) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.AdvertID)
+	return buffer.Bytes()
+}
+
+func (p *C_Role_ClientTaskAddAdvert) Decode(buffer *bytes.Buffer, key uint8) error {
+	if key != 0 {
+		for i := 0; i < buffer.Len(); i++ {
+			buffer.Bytes()[i] ^= byte(key)
+		}
+	}
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.AdvertID)
+	return nil
+}
+
+// 客户端请求数据结构-领取任务宝箱
+type C_Role_TakeTaskBox struct {
+	GroupType int32
+	BoxID     int32
+}
+
+func (p *C_Role_TakeTaskBox) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.GroupType)
+	binary.Write(buffer, binary.LittleEndian, p.BoxID)
+	return buffer.Bytes()
+}
+
+func (p *C_Role_TakeTaskBox) Decode(buffer *bytes.Buffer, key uint8) error {
+	if key != 0 {
+		for i := 0; i < buffer.Len(); i++ {
+			buffer.Bytes()[i] ^= byte(key)
+		}
+	}
+	if buffer.Len() < 8 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.GroupType)
+	binary.Read(buffer, binary.LittleEndian, &p.BoxID)
+	return nil
+}
+
+type C_Role_Add_Fight_Cooperation_Num struct{}
+
+func (p *C_Role_Add_Fight_Cooperation_Num) Encode() []byte { return nil }
+func (p *C_Role_Add_Fight_Cooperation_Num) Decode(buffer *bytes.Buffer, key uint8) error {
+	return nil
+}
+
+type C_Role_FightBalanceReceiveAdditional struct{}
+
+func (p *C_Role_FightBalanceReceiveAdditional) Encode() []byte { return nil }
+func (p *C_Role_FightBalanceReceiveAdditional) Decode(buffer *bytes.Buffer, key uint8) error {
+	return nil
+}
+
+type C_Role_ReceiveFightWinExtra struct {
+	IsReceive bool
+}
+
+func (p *C_Role_ReceiveFightWinExtra) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.IsReceive)
+	return buffer.Bytes()
+}
+
+func (p *C_Role_ReceiveFightWinExtra) Decode(buffer *bytes.Buffer, key uint8) error {
+	if key != 0 {
+		for i := 0; i < buffer.Len(); i++ {
+			buffer.Bytes()[i] ^= byte(key)
+		}
+	}
+	if buffer.Len() < 1 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.IsReceive)
+	return nil
+}
+
+type C_Role_Get_Item_Num struct {
+	ItemID int32
+}
+
+func (p *C_Role_Get_Item_Num) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.ItemID)
+	return buffer.Bytes()
+}
+
+func (p *C_Role_Get_Item_Num) Decode(buffer *bytes.Buffer, key uint8) error {
+	if key != 0 {
+		for i := 0; i < buffer.Len(); i++ {
+			buffer.Bytes()[i] ^= byte(key)
+		}
+	}
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.ItemID)
+	return nil
+}
+
+type C_Role_SeasonReceiveForeverScorePrize struct {
+	PrizeID int32
+	IsExtra bool
+}
+
+func (p *C_Role_SeasonReceiveForeverScorePrize) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.PrizeID)
+	binary.Write(buffer, binary.LittleEndian, p.IsExtra)
+	return buffer.Bytes()
+}
+
+func (p *C_Role_SeasonReceiveForeverScorePrize) Decode(buffer *bytes.Buffer, key uint8) error {
+	if key != 0 {
+		for i := 0; i < buffer.Len(); i++ {
+			buffer.Bytes()[i] ^= byte(key)
+		}
+	}
+	if buffer.Len() < 5 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.PrizeID)
+	binary.Read(buffer, binary.LittleEndian, &p.IsExtra)
+	return nil
+}
+
+type C_Role_SeasonReceiveScorePrize = C_Role_SeasonReceiveForeverScorePrize
+
+type T_BattlePassData struct {
+	Index int32
+	Type  int32
+}
+
+func (p *T_BattlePassData) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.Index)
+	binary.Write(buffer, binary.LittleEndian, p.Type)
+	return buffer.Bytes()
+}
+
+func (p *T_BattlePassData) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 8 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.Index)
+	binary.Read(buffer, binary.LittleEndian, &p.Type)
+	return nil
+}
+
+type C_Role_BattlePass_GetReward struct {
+	GetRewards []T_BattlePassData
+}
+
+func (p *C_Role_BattlePass_GetReward) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, uint32(len(p.GetRewards)))
+	for _, reward := range p.GetRewards {
+		buffer.Write(reward.Encode())
+	}
+	return buffer.Bytes()
+}
+
+func (p *C_Role_BattlePass_GetReward) Decode(buffer *bytes.Buffer, key uint8) error {
+	if key != 0 {
+		for i := 0; i < buffer.Len(); i++ {
+			buffer.Bytes()[i] ^= byte(key)
+		}
+	}
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	var rewardLen uint32
+	binary.Read(buffer, binary.LittleEndian, &rewardLen)
+	if uint32(buffer.Len()) < rewardLen*8 {
+		return errors.New("message length error")
+	}
+	p.GetRewards = make([]T_BattlePassData, rewardLen)
+	for i := range p.GetRewards {
+		if err := p.GetRewards[i].Decode(buffer); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type C_Role_GetLegendReward struct {
+	ScoreVec []int32
+}
+
+func (p *C_Role_GetLegendReward) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, uint32(len(p.ScoreVec)))
+	for _, score := range p.ScoreVec {
+		binary.Write(buffer, binary.LittleEndian, score)
+	}
+	return buffer.Bytes()
+}
+
+func (p *C_Role_GetLegendReward) Decode(buffer *bytes.Buffer, key uint8) error {
+	if key != 0 {
+		for i := 0; i < buffer.Len(); i++ {
+			buffer.Bytes()[i] ^= byte(key)
+		}
+	}
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	var scoreLen uint32
+	binary.Read(buffer, binary.LittleEndian, &scoreLen)
+	if uint32(buffer.Len()) < scoreLen*4 {
+		return errors.New("message length error")
+	}
+	p.ScoreVec = make([]int32, scoreLen)
+	for i := range p.ScoreVec {
+		binary.Read(buffer, binary.LittleEndian, &p.ScoreVec[i])
+	}
+	return nil
+}
+
+type C_ROle_BattlePass_Select struct {
+	SelectID int32
+}
+
+func (p *C_ROle_BattlePass_Select) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.SelectID)
+	return buffer.Bytes()
+}
+
+func (p *C_ROle_BattlePass_Select) Decode(buffer *bytes.Buffer, key uint8) error {
+	if key != 0 {
+		for i := 0; i < buffer.Len(); i++ {
+			buffer.Bytes()[i] ^= byte(key)
+		}
+	}
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.SelectID)
+	return nil
+}
+
+type C_Role_SetSelfSelect struct {
+	Type         int32
+	SelectItemID int32
+}
+
+func (p *C_Role_SetSelfSelect) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.Type)
+	binary.Write(buffer, binary.LittleEndian, p.SelectItemID)
+	return buffer.Bytes()
+}
+
+func (p *C_Role_SetSelfSelect) Decode(buffer *bytes.Buffer, key uint8) error {
+	if key != 0 {
+		for i := 0; i < buffer.Len(); i++ {
+			buffer.Bytes()[i] ^= byte(key)
+		}
+	}
+	if buffer.Len() < 8 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.Type)
+	binary.Read(buffer, binary.LittleEndian, &p.SelectItemID)
+	return nil
+}
+
+type T_SeasonGiftReward struct {
+	Type        int32
+	RechargeNum int32
+}
+
+func (p *T_SeasonGiftReward) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.Type)
+	binary.Write(buffer, binary.LittleEndian, p.RechargeNum)
+	return buffer.Bytes()
+}
+
+func (p *T_SeasonGiftReward) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 8 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.Type)
+	binary.Read(buffer, binary.LittleEndian, &p.RechargeNum)
+	return nil
+}
+
+type C_Role_GetSeasonGiftReward struct {
+	GetRewards []T_SeasonGiftReward
+}
+
+func (p *C_Role_GetSeasonGiftReward) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, uint32(len(p.GetRewards)))
+	for _, reward := range p.GetRewards {
+		buffer.Write(reward.Encode())
+	}
+	return buffer.Bytes()
+}
+
+func (p *C_Role_GetSeasonGiftReward) Decode(buffer *bytes.Buffer, key uint8) error {
+	if key != 0 {
+		for i := 0; i < buffer.Len(); i++ {
+			buffer.Bytes()[i] ^= byte(key)
+		}
+	}
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	var rewardLen uint32
+	binary.Read(buffer, binary.LittleEndian, &rewardLen)
+	if uint32(buffer.Len()) < rewardLen*8 {
+		return errors.New("message length error")
+	}
+	p.GetRewards = make([]T_SeasonGiftReward, rewardLen)
+	for i := range p.GetRewards {
+		if err := p.GetRewards[i].Decode(buffer); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -3464,6 +4414,344 @@ func (p *S_Role_SynTaskData) Decode(buffer *bytes.Buffer) error {
 	}
 	return nil
 }
+
+// 服务器返回数据结构-领取任务奖励 P_Role_TakeTask = 2000072
+type S_Role_TakeTask struct {
+	Errorcode int32
+	TaskID    int32
+	Prize     []T_Reward
+}
+
+func (p *S_Role_TakeTask) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.Errorcode)
+	binary.Write(buffer, binary.LittleEndian, p.TaskID)
+	binary.Write(buffer, binary.LittleEndian, uint32(len(p.Prize)))
+	for _, reward := range p.Prize {
+		buffer.Write(reward.Encode())
+	}
+	return buffer.Bytes()
+}
+
+func (p *S_Role_TakeTask) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 12 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.Errorcode)
+	binary.Read(buffer, binary.LittleEndian, &p.TaskID)
+	var prizeLen uint32
+	binary.Read(buffer, binary.LittleEndian, &prizeLen)
+	p.Prize = make([]T_Reward, prizeLen)
+	for i := range p.Prize {
+		if err := p.Prize[i].Decode(buffer); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type S_Role_ClientTaskAddCount struct {
+	Errorcode int32
+}
+
+func (p *S_Role_ClientTaskAddCount) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.Errorcode)
+	return buffer.Bytes()
+}
+
+func (p *S_Role_ClientTaskAddCount) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.Errorcode)
+	return nil
+}
+
+type S_Role_ClientTaskUpdateCount = S_Role_ClientTaskAddCount
+
+type S_Role_ClientTaskAddAdvert = S_Role_ClientTaskAddCount
+
+type S_Role_Add_Fight_Cooperation_Num = S_Role_ClientTaskAddCount
+
+type S_Role_FightBalanceReceiveAdditional struct {
+	Errorcode int32
+	FightType int32
+	Prize     []T_Reward
+}
+
+func (p *S_Role_FightBalanceReceiveAdditional) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.Errorcode)
+	binary.Write(buffer, binary.LittleEndian, p.FightType)
+	binary.Write(buffer, binary.LittleEndian, uint32(len(p.Prize)))
+	for _, reward := range p.Prize {
+		buffer.Write(reward.Encode())
+	}
+	return buffer.Bytes()
+}
+
+func (p *S_Role_FightBalanceReceiveAdditional) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 12 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.Errorcode)
+	binary.Read(buffer, binary.LittleEndian, &p.FightType)
+	var PrizeLen uint32
+	binary.Read(buffer, binary.LittleEndian, &PrizeLen)
+	if uint32(buffer.Len()) < PrizeLen*12 {
+		return errors.New("message length error")
+	}
+	p.Prize = make([]T_Reward, PrizeLen)
+	for i := uint32(0); i < PrizeLen; i++ {
+		if err := p.Prize[i].Decode(buffer); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type S_Role_ReceiveFightWinExtra struct {
+	Errorcode int32
+	Prize     []T_Reward
+}
+
+func (p *S_Role_ReceiveFightWinExtra) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.Errorcode)
+	binary.Write(buffer, binary.LittleEndian, uint32(len(p.Prize)))
+	for _, reward := range p.Prize {
+		buffer.Write(reward.Encode())
+	}
+	return buffer.Bytes()
+}
+
+func (p *S_Role_ReceiveFightWinExtra) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 8 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.Errorcode)
+	var PrizeLen uint32
+	binary.Read(buffer, binary.LittleEndian, &PrizeLen)
+	if uint32(buffer.Len()) < PrizeLen*12 {
+		return errors.New("message length error")
+	}
+	p.Prize = make([]T_Reward, PrizeLen)
+	for i := uint32(0); i < PrizeLen; i++ {
+		if err := p.Prize[i].Decode(buffer); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// 服务器返回数据结构-领取任务宝箱 P_Role_TakeTaskBox = 2000075
+type S_Role_TakeTaskBox struct {
+	Errorcode int32
+	GroupType int32
+	BoxID     int32
+	Prize     []T_Reward
+}
+
+func (p *S_Role_TakeTaskBox) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.Errorcode)
+	binary.Write(buffer, binary.LittleEndian, p.GroupType)
+	binary.Write(buffer, binary.LittleEndian, p.BoxID)
+	binary.Write(buffer, binary.LittleEndian, uint32(len(p.Prize)))
+	for _, reward := range p.Prize {
+		buffer.Write(reward.Encode())
+	}
+	return buffer.Bytes()
+}
+
+func (p *S_Role_TakeTaskBox) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 16 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.Errorcode)
+	binary.Read(buffer, binary.LittleEndian, &p.GroupType)
+	binary.Read(buffer, binary.LittleEndian, &p.BoxID)
+	var prizeLen uint32
+	binary.Read(buffer, binary.LittleEndian, &prizeLen)
+	p.Prize = make([]T_Reward, prizeLen)
+	for i := range p.Prize {
+		if err := p.Prize[i].Decode(buffer); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type S_Role_Get_Item_Num struct {
+	Errorcode int32
+	ItemID    int32
+	ItemNum   int32
+}
+
+func (p *S_Role_Get_Item_Num) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.Errorcode)
+	binary.Write(buffer, binary.LittleEndian, p.ItemID)
+	binary.Write(buffer, binary.LittleEndian, p.ItemNum)
+	return buffer.Bytes()
+}
+
+func (p *S_Role_Get_Item_Num) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 12 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.Errorcode)
+	binary.Read(buffer, binary.LittleEndian, &p.ItemID)
+	binary.Read(buffer, binary.LittleEndian, &p.ItemNum)
+	return nil
+}
+
+type S_Role_SynSeasonData struct {
+	SeasonData T_SeasonData
+	LegendData T_Role_LegendData
+}
+
+func (p *S_Role_SynSeasonData) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	buffer.Write(p.SeasonData.Encode())
+	buffer.Write(p.LegendData.Encode())
+	return buffer.Bytes()
+}
+
+func (p *S_Role_SynSeasonData) Decode(buffer *bytes.Buffer) error {
+	if err := p.SeasonData.Decode(buffer); err != nil {
+		return err
+	}
+	return p.LegendData.Decode(buffer)
+}
+
+type S_Role_SeasonReceiveForeverScorePrize struct {
+	Errorcode int32
+	PrizeID   int32
+	IsExtra   bool
+}
+
+func (p *S_Role_SeasonReceiveForeverScorePrize) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.Errorcode)
+	binary.Write(buffer, binary.LittleEndian, p.PrizeID)
+	binary.Write(buffer, binary.LittleEndian, p.IsExtra)
+	return buffer.Bytes()
+}
+
+func (p *S_Role_SeasonReceiveForeverScorePrize) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 9 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.Errorcode)
+	binary.Read(buffer, binary.LittleEndian, &p.PrizeID)
+	binary.Read(buffer, binary.LittleEndian, &p.IsExtra)
+	return nil
+}
+
+type S_Role_SeasonReceiveScorePrize = S_Role_SeasonReceiveForeverScorePrize
+
+type S_Role_BattlePass_GetReward struct {
+	Errorcode int32
+	Prize     []T_Reward
+}
+
+func (p *S_Role_BattlePass_GetReward) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.Errorcode)
+	binary.Write(buffer, binary.LittleEndian, uint32(len(p.Prize)))
+	for _, reward := range p.Prize {
+		buffer.Write(reward.Encode())
+	}
+	return buffer.Bytes()
+}
+
+func (p *S_Role_BattlePass_GetReward) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 8 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.Errorcode)
+	var prizeLen uint32
+	binary.Read(buffer, binary.LittleEndian, &prizeLen)
+	p.Prize = make([]T_Reward, prizeLen)
+	for i := range p.Prize {
+		if err := p.Prize[i].Decode(buffer); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type S_Role_GetLegendReward struct {
+	Errorcode int32
+	ScoreVec  []int32
+	Prize     []T_Reward
+}
+
+func (p *S_Role_GetLegendReward) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.Errorcode)
+	binary.Write(buffer, binary.LittleEndian, uint32(len(p.ScoreVec)))
+	for _, score := range p.ScoreVec {
+		binary.Write(buffer, binary.LittleEndian, score)
+	}
+	binary.Write(buffer, binary.LittleEndian, uint32(len(p.Prize)))
+	for _, reward := range p.Prize {
+		buffer.Write(reward.Encode())
+	}
+	return buffer.Bytes()
+}
+
+func (p *S_Role_GetLegendReward) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 8 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.Errorcode)
+	var scoreLen uint32
+	binary.Read(buffer, binary.LittleEndian, &scoreLen)
+	if uint32(buffer.Len()) < scoreLen*4 {
+		return errors.New("message length error")
+	}
+	p.ScoreVec = make([]int32, scoreLen)
+	for i := range p.ScoreVec {
+		binary.Read(buffer, binary.LittleEndian, &p.ScoreVec[i])
+	}
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	var prizeLen uint32
+	binary.Read(buffer, binary.LittleEndian, &prizeLen)
+	p.Prize = make([]T_Reward, prizeLen)
+	for i := range p.Prize {
+		if err := p.Prize[i].Decode(buffer); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type S_ROle_BattlePass_Select struct {
+	Errorcode int32
+}
+
+func (p *S_ROle_BattlePass_Select) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.Errorcode)
+	return buffer.Bytes()
+}
+
+func (p *S_ROle_BattlePass_Select) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.Errorcode)
+	return nil
+}
+
+type S_Role_SetSelfSelect = S_ROle_BattlePass_Select
+
+type S_Role_GetSeasonGiftReward = S_Role_BattlePass_GetReward
 
 // 服务器返回数据结构-同步战斗阵容数据 P_Role_SynBattleArrayData = 2000011
 type S_Role_SynBattleArrayData struct {
@@ -3933,6 +5221,25 @@ func (p *S_Role_Car_Skin_Change) Encode() []byte {
 }
 
 func (p *S_Role_Car_Skin_Change) Decode(buffer *bytes.Buffer) error {
+	if buffer.Len() < 4 {
+		return errors.New("message length error")
+	}
+	binary.Read(buffer, binary.LittleEndian, &p.Errorcode)
+	return nil
+}
+
+// 服务器返回数据结构-发送卡组血量到服务器 P_Role_SendCarHpToServer = 2000145/2000148
+type S_Role_SendCarHpToServer struct {
+	Errorcode int32
+}
+
+func (p *S_Role_SendCarHpToServer) Encode() []byte {
+	buffer := new(bytes.Buffer)
+	binary.Write(buffer, binary.LittleEndian, p.Errorcode)
+	return buffer.Bytes()
+}
+
+func (p *S_Role_SendCarHpToServer) Decode(buffer *bytes.Buffer) error {
 	if buffer.Len() < 4 {
 		return errors.New("message length error")
 	}

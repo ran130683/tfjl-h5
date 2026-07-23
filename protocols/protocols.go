@@ -41,6 +41,9 @@ const (
 	// 角色-同步战斗阵容数据
 	P_Role_SynBattleArrayData = 2000011
 
+	// 角色-同步赛季数据
+	P_Role_SynSeasonData = 2000015
+
 	// 角色-英雄升级操作
 	P_Role_HeroLevelUp = 2000024
 
@@ -55,6 +58,12 @@ const (
 
 	// 角色-设置引导步骤
 	P_Role_SetGuide = 2000034
+
+	// 角色-领取通行证免费档/永久杯数奖励
+	P_Role_SeasonReceiveForeverScorePrize = 2000037
+
+	// 角色-领取赛季/通行证杯数奖励
+	P_Role_SeasonReceiveScorePrize = 2000038
 
 	// 角色-角色简要信息
 	P_Role_GetRoleSimpleInfo = 2000039
@@ -71,11 +80,62 @@ const (
 	// 角色-抽奖
 	P_Role_DrawPrize = 2000061
 
+	// 角色-同步随机商店数据
+	P_Role_SynRandShopData = 2000062
+
+	// 角色-获取随机商店
+	P_Role_GetRandShop = 2000063
+
+	// 角色-购买随机商店商品
+	P_Role_RandShopBuy = 2000064
+
+	// 角色-刷新随机商店
+	P_Role_RandShopRefresh = 2000065
+
+	// 角色-同步随机充值礼包数据
+	P_Role_SynRandRechargeData = 2000067
+
+	// 角色-获取随机充值礼包
+	P_Role_GetRandRecharge = 2000068
+
+	// 角色-刷新随机充值礼包
+	P_Role_RandRechargeRefresh = 2000069
+
+	// 角色-领取传奇杯数奖励
+	P_Role_GetLegendReward = 2000070
+
 	// 角色-同步角色任务额外数据
 	P_Role_SynTaskExtraData = 2000071
 
+	// 角色-领取任务奖励
+	P_Role_TakeTask = 2000072
+
+	// 角色-客户端任务增加进度
+	P_Role_ClientTaskAddCount = 2000073
+
+	// 角色-客户端上报广告完成
+	P_Role_ClientTaskAddAdvert = 2000074
+
+	// 角色-领取任务宝箱
+	P_Role_TakeTaskBox = 2000075
+
+	// 角色-观看广告增加合作次数
+	P_Role_Add_Fight_Cooperation_Num = 2000081
+
+	// 角色-领取对战结算追加奖励
+	P_Role_FightBalanceReceiveAdditional = 2000092
+
+	// 角色-领取对战胜利额外奖励
+	P_Role_ReceiveFightWinExtra = 2000093
+
 	// 角色-同步角色条件数据
 	P_Role_SynCondShareData = 2000105
+
+	// 角色-同步角色充值数据
+	P_Role_SynRoleRechargeData = 2000005
+
+	// 角色-领取通行证奖励
+	P_Role_BattlePass_GetReward = 2000111
 
 	// 角色-角色花费数据
 	P_Role_Cost_Get = 2000113
@@ -83,11 +143,32 @@ const (
 	// 角色-同步角色开关数据
 	P_Role_OnOffDataInfo = 2000121
 
+	// 角色-客户端任务覆盖进度
+	P_Role_ClientTaskUpdateCount = 2000125
+
+	// 角色-获取服务器时间
+	P_Role_Get_Server_Time = 2000126
+
+	// 角色-同步幸运礼包
+	P_Role_SynLuckyGift = 2000128
+
+	// 角色-选择幸运礼包
+	P_Role_SelectLuckyGift = 2000129
+
 	// 角色-同步角色花费数据
 	P_Role_SyncCostGet = 2000131
 
+	// 角色-选择通行证英雄
+	P_Role_BattlePass_Select = 2000134
+
 	// 角色-修改角色战车皮肤
 	P_Role_Car_Skin_Change = 2000138
+
+	// 角色-获取指定背包物品数量
+	P_Role_Get_Item_Num = 2000140
+
+	// 角色-发送卡组血量到服务器（客户端实际使用）
+	P_Role_SendCarHpToServer_Client = 2000145
 
 	// 角色-发送卡组血量到服务器
 	P_Role_SendCarHpToServer = 2000148
@@ -95,14 +176,24 @@ const (
 	// 角色-修改角色英雄皮肤
 	P_Role_HeroChangeSkin = 2000151
 
+	// 角色-设置自选奖励
+	P_Role_SetSelfSelect = 2000152
+
 	// 角色-修改角色战斗阵容名称
 	P_Role_SetBattleArrayName = 2000153
 
 	// 角色-同步角色章节数据
 	P_Role_SynChapterData = 2000155
 
+	// 角色-领取赛季豪礼
+	P_Role_GetSeasonGiftReward = 2000160
+
 	// 角色-战车链接
 	P_Role_CarLink = 2000163
+
+	/**********************  充值  **********************/
+	// 充值-角色充值
+	P_Recharge_Role_Recharge = 8000001
 
 	/**********************  活动  **********************/
 	// 活动-同步角色所有活动数据

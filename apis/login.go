@@ -1,21 +1,21 @@
 package apis
 
 import (
-    "bytes"
-    "fmt"
-    "tfjl-h5/core"
-    "tfjl-h5/db"
-    "tfjl-h5/iface"
-    "tfjl-h5/models"
-    "tfjl-h5/net"
-    "tfjl-h5/protocols"
-    "tfjl-h5/utils"
-    "time"
+	"bytes"
+	"fmt"
+	"tfjl-h5/core"
+	"tfjl-h5/db"
+	"tfjl-h5/iface"
+	"tfjl-h5/models"
+	"tfjl-h5/net"
+	"tfjl-h5/protocols"
+	"tfjl-h5/utils"
+	"time"
 
-    jsoniter "github.com/json-iterator/go"
-    "github.com/sirupsen/logrus"
-    "go.mongodb.org/mongo-driver/bson"
-    "go.mongodb.org/mongo-driver/bson/primitive"
+	jsoniter "github.com/json-iterator/go"
+	"github.com/sirupsen/logrus"
+	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
 var json = jsoniter.ConfigCompatibleWithStandardLibrary
@@ -42,37 +42,37 @@ type LoginValidateOnlineRouter struct {
 }
 
 func (p *LoginValidateOnlineRouter) Handle(request iface.IRequest) {
-    var cLoginValidateOnline = protocols.C_Login_ValidateOnline{}
-    cLoginValidateOnline.Decode(bytes.NewBuffer(request.GetData()))
-    logrus.Info("Login Request Details: ", cLoginValidateOnline)
-    logrus.Info("Account: ", cLoginValidateOnline.AcountName)
-    logrus.Info("Extra: ", cLoginValidateOnline.Extra)
+	var cLoginValidateOnline = protocols.C_Login_ValidateOnline{}
+	cLoginValidateOnline.Decode(bytes.NewBuffer(request.GetData()))
+	logrus.Info("Login Request Details: ", cLoginValidateOnline)
+	logrus.Info("Account: ", cLoginValidateOnline.AcountName)
+	logrus.Info("Extra: ", cLoginValidateOnline.Extra)
 
-    role := db.DbManager.FindRoleByAccount(cLoginValidateOnline.AcountName)
-    if role == (models.Role{}) {
-        // 若角色不存在，则自动创建一个最简角色，避免客户端登录失败
-        count, err := db.DbManager.CountRoles(bson.M{})
-        if err != nil {
-            logrus.Error("CountRoles: ", err)
-            return
-        }
-        newRoleID := 10000 + count + 1
-        newRole := models.Role{
-            ID_:      primitive.NewObjectID(),
-            RoleID:   newRoleID,
-            Account:  cLoginValidateOnline.AcountName,
-            StrID:    utils.GetShowID(newRoleID),
-            RoleName: utils.GetRoleName(newRoleID % 10000),
-            Key:      utils.GetRandomKey(),
-            Level:    1,
-        }
-        if err := db.DbManager.CreateRole(newRole); err != nil {
-            logrus.Error("CreateRole(min): ", err)
-            return
-        }
-        role = newRole
-        logrus.Info("auto init minimal role for:", cLoginValidateOnline.AcountName)
-    }
+	role := db.DbManager.FindRoleByAccount(cLoginValidateOnline.AcountName)
+	if role == (models.Role{}) {
+		// 若角色不存在，则自动创建一个最简角色，避免客户端登录失败
+		count, err := db.DbManager.CountRoles(bson.M{})
+		if err != nil {
+			logrus.Error("CountRoles: ", err)
+			return
+		}
+		newRoleID := 10000 + count + 1
+		newRole := models.Role{
+			ID_:      primitive.NewObjectID(),
+			RoleID:   newRoleID,
+			Account:  cLoginValidateOnline.AcountName,
+			StrID:    utils.GetShowID(newRoleID),
+			RoleName: utils.GetRoleName(newRoleID % 10000),
+			Key:      utils.GetRandomKey(),
+			Level:    1,
+		}
+		if err := db.DbManager.CreateRole(newRole); err != nil {
+			logrus.Error("CreateRole(min): ", err)
+			return
+		}
+		role = newRole
+		logrus.Info("auto init minimal role for:", cLoginValidateOnline.AcountName)
+	}
 	player, err := core.NewPlayer(role, request.GetConnection())
 	if err != nil {
 		logrus.Error("NewPlayer error:", err)
@@ -151,65 +151,24 @@ func (p *LoginChooseRoleRouter) Handle(request iface.IRequest) {
 	request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_SynChapterData, sRoleSynChapterData.Encode())
 
 	// 同步角色信息
-	var tInformationData = protocols.T_Information_Data{
-		FightData: protocols.T_Information_FightData{
-			TypeData: map[int32]protocols.T_Information_FightTypeData{
-				1:  {MaxRound: 310, WinNum: 999, LostNum: 0, TotalWinNum: 999, TotalLostNum: 0, SeriesWinNum: 999, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0},
-				2:  {MaxRound: 310, WinNum: 999, LostNum: 0, TotalWinNum: 999, TotalLostNum: 0, SeriesWinNum: 999, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0}, // 合作
-				3:  {MaxRound: 310, WinNum: 999, LostNum: 0, TotalWinNum: 999, TotalLostNum: 0, SeriesWinNum: 999, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0},
-				7:  {MaxRound: 310, WinNum: 0, LostNum: 0, TotalWinNum: 0, TotalLostNum: 0, SeriesWinNum: 0, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0},
-				8:  {MaxRound: 310, WinNum: 0, LostNum: 0, TotalWinNum: 0, TotalLostNum: 0, SeriesWinNum: 0, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0},
-				9:  {MaxRound: 310, WinNum: 0, LostNum: 0, TotalWinNum: 0, TotalLostNum: 0, SeriesWinNum: 0, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0},
-				10: {MaxRound: 200, WinNum: 999, LostNum: 0, TotalWinNum: 999, TotalLostNum: 0, SeriesWinNum: 0, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0}, // 大航海
-				11: {MaxRound: 0, WinNum: 0, LostNum: 0, TotalWinNum: 0, TotalLostNum: 0, SeriesWinNum: 0, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0},
-				12: {MaxRound: 130, WinNum: 999, LostNum: 0, TotalWinNum: 999, TotalLostNum: 0, SeriesWinNum: 0, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0}, // 寒冰堡
-				13: {MaxRound: 310, WinNum: 999, LostNum: 0, TotalWinNum: 999, TotalLostNum: 0, SeriesWinNum: 1, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0},
-				14: {MaxRound: 310, WinNum: 999, LostNum: 0, TotalWinNum: 999, TotalLostNum: 0, SeriesWinNum: 0, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0},
-				15: {MaxRound: 200, WinNum: 999, LostNum: 0, TotalWinNum: 999, TotalLostNum: 0, SeriesWinNum: 0, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0}, // 机械迷城
-			},
-		},
-	}
+	tInformationData := roleInformationForSync(player)
 	request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_SynRoleInformationData, tInformationData.Encode())
 
-	var tTaskExtraData = protocols.T_Task_Extra_Data{
-		TaskGroup: map[int32]protocols.T_Task_Group_Data{
-			1: {
-				Boxs: map[int32]protocols.T_Task_Box_Data{
-					1: {
-						BTake: true,
-					},
-				},
-			},
-		},
-		RandTask: map[int32]protocols.T_Task_Rand_Task_Data{
-			1: {
-				TaskID: 1,
-			},
-		},
-		ReplaceRandTaskNum: 0,
-		RandTaskHistory: []protocols.T_Task_Rand_History_Data{
-			{
-				Task: map[int32]protocols.T_Task_Rand_History_Task_Data{
-					1: {},
-				},
-			},
-		},
+	taskMeta, taskErr := ensureRoleTaskData(player.PID)
+	if taskErr != nil {
+		logrus.Error("ensure login task data: ", taskErr)
+	} else {
+		taskExtra := roleTaskExtra(taskMeta)
+		request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_SynTaskExtraData, taskExtra.Encode())
+		var roleTasks []protocols.T_Role_SingleTask
+		if err := db.DbManager.FindRoleTaskItemsByRoleID(player.PID, &roleTasks); err != nil {
+			logrus.Error("load login task data: ", err)
+		} else {
+			refreshScoreAchievementTasks(player, roleTasks)
+			request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_SynTaskData,
+				(&protocols.S_Role_SynTaskData{ChangeTask: roleTasks}).Encode())
+		}
 	}
-	request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_SynTaskExtraData, tTaskExtraData.Encode())
-
-	var sRoleSynTaskData = protocols.S_Role_SynTaskData{
-		ChangeTask: []protocols.T_Role_SingleTask{
-			{
-				TaskID:     1,
-				TaskState:  1,
-				TaskCount:  1,
-				TaskCDTime: 1,
-				ExtraState: 1,
-			},
-		},
-		DeleteTask: []int32{1},
-	}
-	request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_SynTaskData, sRoleSynTaskData.Encode())
 
 	var sRoleTotalWatchADBoxData = protocols.S_Role_TotalWatchADBoxData{
 		Totalwatchadbox: protocols.T_TotalWatchADBox{

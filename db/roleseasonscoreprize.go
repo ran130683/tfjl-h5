@@ -21,7 +21,7 @@ func (manager *dbManager) FindRoleSeasonScorePrizeByRoleID(roleID int64, result 
 }
 
 func (manager *dbManager) FindRoleSeasonScorePrize(filter bson.M, result *[]models.RoleSeasonScorePrize, opts ...*options.FindOptions) error {
-	cursor, err := manager.RoleSeasonForeverScorePrizeCollection.Find(context.Background(), filter, opts...)
+	cursor, err := manager.RoleSeasonScorePrizeCollection.Find(context.Background(), filter, opts...)
 	if err != nil {
 		return err
 	}
@@ -37,6 +37,18 @@ func (manager *dbManager) FindRoleSeasonScorePrize(filter bson.M, result *[]mode
 
 func (manager *dbManager) InsertOneRoleSeasonScorePrize(data models.RoleSeasonScorePrize, opts ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
 	return manager.RoleSeasonScorePrizeCollection.InsertOne(context.Background(), data, opts...)
+}
+
+func (manager *dbManager) UpsertRoleSeasonScorePrize(data models.RoleSeasonScorePrize) (*mongo.UpdateResult, error) {
+	filter := bson.M{"role_id": data.RoleID, "id": data.ID}
+	update := bson.M{"$set": bson.M{
+		"role_id":  data.RoleID,
+		"id":       data.ID,
+		"is_prize": data.IsPrize,
+		"is_extra": data.IsExtra,
+	}}
+	opts := options.Update().SetUpsert(true)
+	return manager.RoleSeasonScorePrizeCollection.UpdateOne(context.Background(), filter, update, opts)
 }
 
 func (manager *dbManager) DeleteRoleSeasonScorePrizeByRoleID(roleID int64) (*mongo.DeleteResult, error) {

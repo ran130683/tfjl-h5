@@ -15,6 +15,7 @@ type Role struct {
 	Level                    int32              `bson:"level"`                       // 等级
 	ForbidLoginTimeRemaining int32              `bson:"forbid_login_time_remaining"` // 封禁剩余时间
 	BattleArraySelectID      int32              `bson:"battle_array_select_id"`      // 封禁剩余时间
+	FreshStart               bool               `bson:"fresh_start"`                 // 是否使用从零养成模式
 }
 
 type RoleBattleArray struct {
@@ -50,8 +51,48 @@ type RoleSeasonScorePrize struct {
 	IsExtra bool               `bson:"is_extra"`
 }
 
+type RoleLegendReward struct {
+	ID_      primitive.ObjectID `bson:"_id,omitempty"`
+	RoleID   int64              `bson:"role_id"`
+	SeasonID int32              `bson:"season_id"`
+	CupNum   int32              `bson:"cup_num"`
+	IsPrize  bool               `bson:"is_prize"`
+}
+
+type RoleRecharge struct {
+	ID_         primitive.ObjectID `bson:"_id,omitempty"`
+	RoleID      int64              `bson:"role_id"`
+	RechargeID  int32              `bson:"recharge_id"`
+	BFirstPrize bool               `bson:"b_first_prize"`
+	TotalNum    int32              `bson:"total_num"`
+	DayNum      int32              `bson:"day_num"`
+}
+
+type RoleRandShopPosition struct {
+	ShopItemID     int32 `bson:"shop_item_id"`
+	BuyNum         int32 `bson:"buy_num"`
+	ReplaceNeedNum int32 `bson:"replace_need_num"`
+}
+
+type RoleRandShop struct {
+	ID_           primitive.ObjectID              `bson:"_id,omitempty"`
+	RoleID        int64                           `bson:"role_id"`
+	ShopID        int32                           `bson:"shop_id"`
+	DailyDate     string                          `bson:"daily_date"`
+	Positions     map[string]RoleRandShopPosition `bson:"positions"`
+	DayRefreshNum int32                           `bson:"day_refresh_num"`
+	DayCDTime     int32                           `bson:"day_cd_time"`
+}
+
 type RoleCarLink struct {
 	RoleID       int64 `bson:"role_id"`
 	MasterItemID int32 `bson:"master_item_id"`
 	SlaveItemID  int32 `bson:"slave_item_id"`
+}
+
+type RoleTaskMeta struct {
+	RoleID       int64            `bson:"role_id"`
+	DailyDate    string           `bson:"daily_date"`
+	RandTasks    map[string]int32 `bson:"rand_tasks"`
+	ClaimedBoxes map[string]bool  `bson:"claimed_boxes"`
 }
