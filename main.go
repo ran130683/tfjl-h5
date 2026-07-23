@@ -25,6 +25,7 @@ import (
 	"tfjl-h5/models"
 	net_ "tfjl-h5/net"
 	"tfjl-h5/protocols"
+	"tfjl-h5/taskdata"
 	"tfjl-h5/utils"
 	"time"
 
@@ -81,9 +82,13 @@ func init() {
 	db.DbManager.SetRoleBattleArrayCollection("role_battle_array")
 	db.DbManager.SetRoleHeroSkinCollection("role_hero_skin")
 	db.DbManager.SetRoleTaskItemsCollection("role_task_items")
+	db.DbManager.SetRoleTaskMetaCollection("role_task_meta")
 	db.DbManager.SetRoleSeasonItemsCollection("role_season_items")
 	db.DbManager.SetRoleSeasonForeverScorePrizeCollection("role_season_forever_score_prize")
 	db.DbManager.SetRoleSeasonScorePrizeCollection("role_season_score_prize")
+	db.DbManager.SetRoleLegendRewardCollection("role_legend_reward")
+	db.DbManager.SetRoleRechargeCollection("role_recharge")
+	db.DbManager.SetRoleRandShopCollection("role_rand_shop")
 	db.DbManager.SetActivityCollection("activity")
 	db.DbManager.SetRoomCollection("room")
 	db.DbManager.SetFightItemsCollection("fight_items")
@@ -140,6 +145,9 @@ func main() {
 	if err := configs.LoadConfig(configFile); err != nil {
 		fmt.Println("Load config json error:", err)
 	}
+	if err := taskdata.Load(staticFS); err != nil {
+		log.Fatal("Load task config error: ", err)
+	}
 	net_.GWServer = net_.NewServer()
 	net_.GWServer.SetOnConnStop(OnConnectionLost)
 
@@ -164,22 +172,71 @@ func main() {
 	net_.GWServer.AddRouter(protocols.P_Role_BattleArrayUp, &apis.RoleBattleArrayUpRouter{})
 	// 设置引导步骤
 	net_.GWServer.AddRouter(protocols.P_Role_SetGuide, &apis.RoleSetGuideRouter{})
+	// 领取通行证免费档/永久杯数奖励
+	net_.GWServer.AddRouter(protocols.P_Role_SeasonReceiveForeverScorePrize, &apis.RoleSeasonReceiveForeverScorePrizeRouter{})
+	// 领取赛季/通行证杯数奖励
+	net_.GWServer.AddRouter(protocols.P_Role_SeasonReceiveScorePrize, &apis.RoleSeasonReceiveScorePrizeRouter{})
 	// 角色获取简要信息（头像框点击）
 	net_.GWServer.AddRouter(protocols.P_Role_GetRoleSimpleInfo, &apis.RoleGetRoleSimpleInfoRouter{})
 	// 同步抽奖数据
 	net_.GWServer.AddRouter(protocols.P_Role_SyncDrawPrize, &apis.RoleSyncDrawPrizeRouter{})
 	// 抽奖
 	net_.GWServer.AddRouter(protocols.P_Role_DrawPrize, &apis.RoleDrawPrizeRouter{})
+	// 获取随机商店
+	net_.GWServer.AddRouter(protocols.P_Role_GetRandShop, &apis.RoleGetRandShopRouter{})
+	// 随机商店购买
+	net_.GWServer.AddRouter(protocols.P_Role_RandShopBuy, &apis.RoleRandShopBuyRouter{})
+	// 随机商店刷新
+	net_.GWServer.AddRouter(protocols.P_Role_RandShopRefresh, &apis.RoleRandShopRefreshRouter{})
+	// 获取随机充值礼包
+	net_.GWServer.AddRouter(protocols.P_Role_GetRandRecharge, &apis.RoleGetRandRechargeRouter{})
+	// 刷新随机充值礼包
+	net_.GWServer.AddRouter(protocols.P_Role_RandRechargeRefresh, &apis.RoleRandRechargeRefreshRouter{})
+	// 领取传奇杯数奖励
+	net_.GWServer.AddRouter(protocols.P_Role_GetLegendReward, &apis.RoleGetLegendRewardRouter{})
+	// 领取任务奖励
+	net_.GWServer.AddRouter(protocols.P_Role_TakeTask, &apis.RoleTakeTaskRouter{})
+	// 客户端任务增加进度
+	net_.GWServer.AddRouter(protocols.P_Role_ClientTaskAddCount, &apis.RoleClientTaskAddCountRouter{})
+	// 客户端上报广告完成
+	net_.GWServer.AddRouter(protocols.P_Role_ClientTaskAddAdvert, &apis.RoleClientTaskAddAdvertRouter{})
+	// 客户端任务覆盖进度
+	net_.GWServer.AddRouter(protocols.P_Role_ClientTaskUpdateCount, &apis.RoleClientTaskUpdateCountRouter{})
+	// 领取任务宝箱
+	net_.GWServer.AddRouter(protocols.P_Role_TakeTaskBox, &apis.RoleTakeTaskBoxRouter{})
+	// 观看广告增加合作次数
+	net_.GWServer.AddRouter(protocols.P_Role_Add_Fight_Cooperation_Num, &apis.RoleAddFightCooperationNumRouter{})
+	// 领取结算追加奖励
+	net_.GWServer.AddRouter(protocols.P_Role_FightBalanceReceiveAdditional, &apis.RoleFightBalanceReceiveAdditionalRouter{})
+	// 领取/拒绝胜利额外奖励
+	net_.GWServer.AddRouter(protocols.P_Role_ReceiveFightWinExtra, &apis.RoleReceiveFightWinExtraRouter{})
 	// 花费数据
 	net_.GWServer.AddRouter(protocols.P_Role_Cost_Get, &apis.RoleCostGetRouter{})
+	// 获取服务器时间
+	net_.GWServer.AddRouter(protocols.P_Role_Get_Server_Time, &apis.RoleGetServerTimeRouter{})
+	// 同步幸运礼包
+	net_.GWServer.AddRouter(protocols.P_Role_SynLuckyGift, &apis.RoleSynLuckyGiftRouter{})
+	// 选择幸运礼包
+	net_.GWServer.AddRouter(protocols.P_Role_SelectLuckyGift, &apis.RoleSelectLuckyGiftRouter{})
+	// 领取通行证奖励
+	net_.GWServer.AddRouter(protocols.P_Role_BattlePass_GetReward, &apis.RoleBattlePassGetRewardRouter{})
+	// 选择通行证英雄
+	net_.GWServer.AddRouter(protocols.P_Role_BattlePass_Select, &apis.RoleBattlePassSelectRouter{})
 	// 角色车皮修改
 	net_.GWServer.AddRouter(protocols.P_Role_Car_Skin_Change, &apis.RoleCarSkinChangeRouter{})
+	// 获取指定背包物品数量（广告券等）
+	net_.GWServer.AddRouter(protocols.P_Role_Get_Item_Num, &apis.RoleGetItemNumRouter{})
+	// 发送卡组血量到服务器
+	net_.GWServer.AddRouter(protocols.P_Role_SendCarHpToServer_Client, &apis.RoleSendCarHpToServerRouter{})
+	net_.GWServer.AddRouter(protocols.P_Role_SendCarHpToServer, &apis.RoleSendCarHpToServerRouter{})
 	// 角色英雄皮肤修改
 	net_.GWServer.AddRouter(protocols.P_Role_HeroChangeSkin, &apis.RoleHeroChangeSkinRouter{})
 	// 角色战斗阵容名称修改
 	net_.GWServer.AddRouter(protocols.P_Role_SetBattleArrayName, &apis.RoleSetBattleArrayNameRouter{})
 	// 战车链接
 	net_.GWServer.AddRouter(protocols.P_Role_CarLink, &apis.RoleCarLinkRouter{})
+	// 充值
+	net_.GWServer.AddRouter(protocols.P_Recharge_Role_Recharge, &apis.RechargeRoleRechargeRouter{})
 
 	// 活动-大航海数据获得
 	net_.GWServer.AddRouter(protocols.P_Activity_GetGreatSailingData, &apis.ActivityGetGreatSailingDataRouter{})
@@ -355,8 +412,8 @@ func main() {
 			AccountName: user.Account,
 			OpenId:      nil,
 			Zone:        0,
-            WebName:     "127.0.0.1:8080/tfjlh5/ws",
-            WebPort:     "8080",
+			WebName:     "127.0.0.1:8080/tfjlh5/ws",
+			WebPort:     "8080",
 			WanIp:       "",
 			WanPort:     "",
 			Sign:        "",
@@ -365,8 +422,8 @@ func main() {
 		}
 		c.JSON(http.StatusOK, result)
 	})
-    // 放宽 WebSocket 鉴权，避免握手阶段因 Cookie/重定向导致连接失败（登录校验在协议内完成）
-    router.GET("/tfjlh5/ws", net_.WsHandler)
+	// 放宽 WebSocket 鉴权，避免握手阶段因 Cookie/重定向导致连接失败（登录校验在协议内完成）
+	router.GET("/tfjlh5/ws", net_.WsHandler)
 	bindAddress := fmt.Sprintf("%s:%d", configs.GConf.Ip, configs.GConf.Port)
 	srv := &http.Server{
 		Addr:    bindAddress,

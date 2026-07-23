@@ -51,6 +51,13 @@ func (manager *dbManager) UpdateRoleAttrValueByAttrID(roleID int64, attrID int32
 	return manager.UpdateOneRoleAttrValue(filter, update)
 }
 
+func (manager *dbManager) UpsertRoleAttrValueByAttrID(roleID int64, attrID int32, value int32) (*mongo.UpdateResult, error) {
+	filter := bson.M{"role_id": roleID, "attr_id": attrID}
+	update := bson.M{"$set": bson.M{"role_id": roleID, "attr_id": attrID, "value": value}}
+	opts := options.Update().SetUpsert(true)
+	return manager.UpdateOneRoleAttrValue(filter, update, opts)
+}
+
 func (manager *dbManager) UpdateOneRoleAttrValue(filter interface{}, update interface{}, opts ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
 	return manager.RoleAttrValueItemsCollection.UpdateOne(context.Background(), filter, update, opts...)
 }

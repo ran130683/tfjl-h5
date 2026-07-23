@@ -6,6 +6,7 @@ import (
 
 	"github.com/sirupsen/logrus"
 	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
@@ -23,6 +24,29 @@ func (manager *dbManager) FindRoleSeasonItemBySeasonID(roleID int64, seasonID in
 		return protocols.T_SeasonEntityData{}
 	}
 	return result
+}
+
+func (manager *dbManager) EnsureRoleSeasonItemBySeasonID(roleID int64, seasonID, beginTime, endTime int32) (protocols.T_SeasonEntityData, error) {
+	filter := bson.M{"role_id": roleID, "season_id": seasonID}
+	var result protocols.T_SeasonEntityData
+	err := manager.RoleSeasonItemsCollection.FindOne(context.Background(), filter).Decode(&result)
+	if err == nil {
+		return result, nil
+	}
+	if err != mongo.ErrNoDocuments {
+		return protocols.T_SeasonEntityData{}, err
+	}
+	result = protocols.T_SeasonEntityData{
+		ID_:               primitive.NewObjectID(),
+		RoleID:            roleID,
+		SeasonID:          seasonID,
+		SeasonBeginTime:   beginTime,
+		SeasonEndTime:     endTime,
+		ForeverScorePrize: map[int32]protocols.T_SeasonForeverScorePrizeData{},
+		ScorePrize:        map[int32]protocols.T_SeasonScorePrizeData{},
+	}
+	_, err = manager.RoleSeasonItemsCollection.InsertOne(context.Background(), result)
+	return result, err
 }
 
 func (manager *dbManager) FindRoleSeasonItemsByRoleID(roleID int64, result *[]protocols.T_SeasonEntityData, opts ...*options.FindOptions) error {

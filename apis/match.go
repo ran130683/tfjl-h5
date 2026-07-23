@@ -95,6 +95,12 @@ func (p *MatchFightRouter) Handle(request iface.IRequest) {
 	// 战车皮肤
 	var tRuneAbstract = protocols.T_RuneAbstract{ItemID: carSkinBagItem.ItemID*1000 + carSkinBagItem.ItemNum}
 	var attrValue = db.DbManager.FindRoleAttrValueItemByAttrID(player.PID, 40)
+	playerFightTypes := map[int32]protocols.T_RoleFightTypeAbstract{
+		1: {}, 2: {}, 7: {}, 8: {}, 9: {}, 10: {}, 11: {}, 12: {}, 14: {}, 15: {},
+	}
+	if !player.FreshStart {
+		playerFightTypes[1] = protocols.T_RoleFightTypeAbstract{MaxRound: 999, WinNum: 999, LostNum: 0, SeriesWinNum: 999}
+	}
 
 	var matchResult = protocols.S_Match_Result{
 		Ret:          0,
@@ -107,6 +113,7 @@ func (p *MatchFightRouter) Handle(request iface.IRequest) {
 				RoleID:   1,
 				ShowID:   "1",
 				BRobot:   true,
+				Aiid:     1,
 				NickName: "塔防精灵机器人",
 				FightType: map[int32]protocols.T_RoleFightTypeAbstract{
 					1: {MaxRound: 0, WinNum: 0, LostNum: 0, SeriesWinNum: 0},
@@ -119,21 +126,11 @@ func (p *MatchFightRouter) Handle(request iface.IRequest) {
 				PetId:           attrValue.Value,
 			},
 			player.PID: {
-				RoleID:   player.PID,
-				ShowID:   player.ShowID,
-				BRobot:   false,
-				NickName: player.Nickname,
-				FightType: map[int32]protocols.T_RoleFightTypeAbstract{
-					1:  {MaxRound: 999, WinNum: 999, LostNum: 0, SeriesWinNum: 999},
-					2:  {MaxRound: 0, WinNum: 0, LostNum: 0, SeriesWinNum: 0},
-					7:  {MaxRound: 0, WinNum: 0, LostNum: 0, SeriesWinNum: 0},
-					8:  {MaxRound: 0, WinNum: 0, LostNum: 0, SeriesWinNum: 0},
-					9:  {MaxRound: 0, WinNum: 0, LostNum: 0, SeriesWinNum: 0},
-					10: {MaxRound: 0, WinNum: 0, LostNum: 0, SeriesWinNum: 0},
-					11: {MaxRound: 0, WinNum: 0, LostNum: 0, SeriesWinNum: 0},
-					12: {MaxRound: 0, WinNum: 0, LostNum: 0, SeriesWinNum: 0},
-					14: {MaxRound: 0, WinNum: 0, LostNum: 0, SeriesWinNum: 0},
-					15: {MaxRound: 0, WinNum: 0, LostNum: 0, SeriesWinNum: 0}},
+				RoleID:      player.PID,
+				ShowID:      player.ShowID,
+				BRobot:      false,
+				NickName:    player.Nickname,
+				FightType:   playerFightTypes,
 				Heros:       tHeroAbstract,
 				Expressions: map[int32]protocols.T_ExpressionAbstract{},
 				Runes: map[int32]protocols.T_RuneAbstract{

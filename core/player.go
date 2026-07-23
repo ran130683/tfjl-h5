@@ -16,6 +16,7 @@ type Player struct {
 	IndulgeTime              int32
 	IndulgeDayOnlineTime     int32
 	ForbidLoginTimeRemaining int32
+	FreshStart               bool
 }
 
 func NewPlayer(role models.Role, conn iface.IConnection) (*Player, error) {
@@ -30,6 +31,7 @@ func NewPlayer(role models.Role, conn iface.IConnection) (*Player, error) {
 		IndulgeTime:              role.IndulgeTime,
 		IndulgeDayOnlineTime:     role.IndulgeDayOnlineTime,
 		ForbidLoginTimeRemaining: role.ForbidLoginTimeRemaining,
+		FreshStart:               role.FreshStart,
 	}
 	return p, nil
 }

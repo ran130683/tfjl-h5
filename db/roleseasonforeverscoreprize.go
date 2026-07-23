@@ -39,6 +39,18 @@ func (manager *dbManager) InsertOneRoleSeasonForeverScorePrize(data models.RoleS
 	return manager.RoleSeasonForeverScorePrizeCollection.InsertOne(context.Background(), data, opts...)
 }
 
+func (manager *dbManager) UpsertRoleSeasonForeverScorePrize(data models.RoleSeasonForeverScorePrize) (*mongo.UpdateResult, error) {
+	filter := bson.M{"role_id": data.RoleID, "id": data.ID}
+	update := bson.M{"$set": bson.M{
+		"role_id":  data.RoleID,
+		"id":       data.ID,
+		"is_prize": data.IsPrize,
+		"is_extra": data.IsExtra,
+	}}
+	opts := options.Update().SetUpsert(true)
+	return manager.RoleSeasonForeverScorePrizeCollection.UpdateOne(context.Background(), filter, update, opts)
+}
+
 func (manager *dbManager) DeleteRoleSeasonForeverScorePrizeByRoleID(roleID int64) (*mongo.DeleteResult, error) {
 	filter := bson.M{"role_id": roleID}
 	return manager.RoleSeasonForeverScorePrizeCollection.DeleteMany(context.Background(), filter)

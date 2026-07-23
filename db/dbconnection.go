@@ -30,9 +30,13 @@ type dbManager struct {
 	RoleBattleArrayCollection             *mongo.Collection // 角色战斗阵容
 	RoleHeroSkinCollection                *mongo.Collection // 角色英雄皮肤
 	RoleTaskItemsCollection               *mongo.Collection // 角色任务items
+	RoleTaskMetaCollection                *mongo.Collection // 角色任务额外状态
 	RoleSeasonItemsCollection             *mongo.Collection // 角色赛季items
 	RoleSeasonForeverScorePrizeCollection *mongo.Collection // 角色赛季奖励
 	RoleSeasonScorePrizeCollection        *mongo.Collection // 角色赛季奖杯奖励
+	RoleLegendRewardCollection            *mongo.Collection // 角色传奇杯数奖励
+	RoleRechargeCollection                *mongo.Collection // 角色充值数据
+	RoleRandShopCollection                *mongo.Collection // 角色随机商店数据
 	ActivityCollection                    *mongo.Collection // 活动
 	RoomCollection                        *mongo.Collection // 房间
 	FightItemsCollection                  *mongo.Collection // 对战items

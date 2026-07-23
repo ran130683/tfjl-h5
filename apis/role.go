@@ -10,12 +10,107 @@ import (
 	"tfjl-h5/models"
 	"tfjl-h5/net"
 	"tfjl-h5/protocols"
+	staticdata "tfjl-h5/taskdata"
 	"tfjl-h5/utils"
 	"time"
 
 	"github.com/sirupsen/logrus"
 	"go.mongodb.org/mongo-driver/bson"
 )
+
+const (
+	defaultCooperationDailyBase = int32(6)
+	currentLegendSeasonID       = int32(32)
+)
+
+func freshStartFightData() protocols.T_Information_FightData {
+	typeData := make(map[int32]protocols.T_Information_FightTypeData)
+	for _, fightType := range []int32{1, 2, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15} {
+		typeData[fightType] = protocols.T_Information_FightTypeData{}
+	}
+	return protocols.T_Information_FightData{TypeData: typeData}
+}
+
+func defaultFightData() protocols.T_Information_FightData {
+	return protocols.T_Information_FightData{TypeData: map[int32]protocols.T_Information_FightTypeData{
+		1:  {MaxRound: 310, WinNum: 999, TotalWinNum: 999, SeriesWinNum: 999},
+		2:  {MaxRound: 310, WinNum: 999, TotalWinNum: 999, SeriesWinNum: 999},
+		3:  {MaxRound: 310, WinNum: 999, TotalWinNum: 999, SeriesWinNum: 999},
+		7:  {MaxRound: 310},
+		8:  {MaxRound: 310},
+		9:  {MaxRound: 310},
+		10: {MaxRound: 200, WinNum: 999, TotalWinNum: 999},
+		11: {},
+		12: {MaxRound: 130, WinNum: 999, TotalWinNum: 999},
+		13: {MaxRound: 310, WinNum: 999, TotalWinNum: 999, SeriesWinNum: 1},
+		14: {MaxRound: 310, WinNum: 999, TotalWinNum: 999},
+		15: {MaxRound: 200, WinNum: 999, TotalWinNum: 999},
+	}}
+}
+
+func roleInformationForSync(player *core.Player) protocols.T_Information_Data {
+	information := db.DbManager.FindRoleInformationByRoleID(player.PID)
+	if information.RoleID == 0 {
+		information.RoleID = player.PID
+	}
+	if information.CooperationDayLeftNum < defaultCooperationDailyBase &&
+		information.CooperationDayNum == 0 &&
+		information.CooperationDayWatchAdNum == 0 &&
+		information.CooperationDayBuyNum == 0 &&
+		information.CooperationDayGiveNum == 0 {
+		updated, err := db.DbManager.SetRoleCooperationDailyBase(player.PID, defaultCooperationDailyBase)
+		if err == nil {
+			information = updated
+		} else {
+			logrus.Error("set cooperation daily base: ", err)
+			information.CooperationDayLeftNum = defaultCooperationDailyBase
+		}
+	}
+	information.FightData = defaultFightData()
+	if player.FreshStart {
+		information.FightData = freshStartFightData()
+	}
+
+	var skins []models.RoleHeroSkin
+	db.DbManager.FindRoleHeroSkinByRoleID(player.PID, &skins)
+	information.HeroSkinMap = make(map[int64]int32, len(skins))
+	for _, skin := range skins {
+		information.HeroSkinMap[skin.UUID] = skin.ID
+	}
+
+	var links []models.RoleCarLink
+	db.DbManager.FindRoleCarLinkByRoleID(player.PID, &links)
+	information.CarLinkMap = make(map[int32]int32, len(links))
+	for _, link := range links {
+		information.CarLinkMap[link.MasterItemID] = link.SlaveItemID
+	}
+	return information
+}
+
+func legendSeasonForSync(roleID int64) protocols.T_SeasonEntityData {
+	now := time.Now()
+	begin := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
+	end := begin.AddDate(0, 1, 0)
+	season, err := db.DbManager.EnsureRoleSeasonItemBySeasonID(roleID, currentLegendSeasonID, int32(begin.Unix()), int32(end.Unix()))
+	if err != nil {
+		logrus.Error("ensure legend season item: ", err)
+		season = protocols.T_SeasonEntityData{
+			RoleID:            roleID,
+			SeasonID:          currentLegendSeasonID,
+			SeasonBeginTime:   int32(begin.Unix()),
+			SeasonEndTime:     int32(end.Unix()),
+			ForeverScorePrize: map[int32]protocols.T_SeasonForeverScorePrizeData{},
+			ScorePrize:        map[int32]protocols.T_SeasonScorePrizeData{},
+		}
+	}
+	if season.ForeverScorePrize == nil {
+		season.ForeverScorePrize = map[int32]protocols.T_SeasonForeverScorePrizeData{}
+	}
+	if season.ScorePrize == nil {
+		season.ScorePrize = map[int32]protocols.T_SeasonScorePrizeData{}
+	}
+	return season
+}
 
 type RoleSynRoleDataRouter struct {
 	net.BaseRouter
@@ -62,39 +157,7 @@ func (p *RoleSynRoleDataRouter) Handle(request iface.IRequest) {
 	}
 
 	/********************************  roleInformation  ********************************/
-	var roleInformation = db.DbManager.FindRoleInformationByRoleID(player.PID)
-	roleInformation.FightData = protocols.T_Information_FightData{
-		TypeData: map[int32]protocols.T_Information_FightTypeData{
-			1:  {MaxRound: 310, WinNum: 999, LostNum: 0, TotalWinNum: 999, TotalLostNum: 0, SeriesWinNum: 999, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0},
-			2:  {MaxRound: 310, WinNum: 999, LostNum: 0, TotalWinNum: 999, TotalLostNum: 0, SeriesWinNum: 999, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0}, // 合作
-			3:  {MaxRound: 310, WinNum: 999, LostNum: 0, TotalWinNum: 999, TotalLostNum: 0, SeriesWinNum: 999, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0},
-			7:  {MaxRound: 310, WinNum: 0, LostNum: 0, TotalWinNum: 0, TotalLostNum: 0, SeriesWinNum: 0, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0},
-			8:  {MaxRound: 310, WinNum: 0, LostNum: 0, TotalWinNum: 0, TotalLostNum: 0, SeriesWinNum: 0, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0},
-			9:  {MaxRound: 310, WinNum: 0, LostNum: 0, TotalWinNum: 0, TotalLostNum: 0, SeriesWinNum: 0, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0},
-			10: {MaxRound: 200, WinNum: 999, LostNum: 0, TotalWinNum: 999, TotalLostNum: 0, SeriesWinNum: 0, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0}, // 大航海
-			11: {MaxRound: 0, WinNum: 0, LostNum: 0, TotalWinNum: 0, TotalLostNum: 0, SeriesWinNum: 0, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0},
-			12: {MaxRound: 130, WinNum: 999, LostNum: 0, TotalWinNum: 999, TotalLostNum: 0, SeriesWinNum: 0, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0}, // 寒冰堡
-			13: {MaxRound: 310, WinNum: 999, LostNum: 0, TotalWinNum: 999, TotalLostNum: 0, SeriesWinNum: 1, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0},
-			14: {MaxRound: 310, WinNum: 999, LostNum: 0, TotalWinNum: 999, TotalLostNum: 0, SeriesWinNum: 0, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0},
-			15: {MaxRound: 200, WinNum: 999, LostNum: 0, TotalWinNum: 999, TotalLostNum: 0, SeriesWinNum: 0, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0}, // 机械迷城
-		},
-	}
-
-	var roleHeroSkin = []models.RoleHeroSkin{}
-	db.DbManager.FindRoleHeroSkinByRoleID(player.PID, &roleHeroSkin)
-	var roleHeroSkinMap = make(map[int64]int32, len(roleHeroSkin))
-	for _, v := range roleHeroSkin {
-		roleHeroSkinMap[v.UUID] = v.ID
-	}
-	roleInformation.HeroSkinMap = roleHeroSkinMap
-
-	var roleCarLink = []models.RoleCarLink{}
-	db.DbManager.FindRoleCarLinkByRoleID(player.PID, &roleCarLink)
-	var roleCarLinkMap = make(map[int32]int32, len(roleCarLink))
-	for _, v := range roleCarLink {
-		roleCarLinkMap[v.MasterItemID] = v.SlaveItemID
-	}
-	roleInformation.CarLinkMap = roleCarLinkMap
+	roleInformation := roleInformationForSync(player)
 	/********************************  roleInformation  ********************************/
 
 	sRoleSynRoleData.Infomation = roleInformation
@@ -103,9 +166,7 @@ func (p *RoleSynRoleDataRouter) Handle(request iface.IRequest) {
 		IntMap: map[int32]int32{33: 0, 34: 0, 36: 0, 37: 55, 38: 77326, 39: 0, 40: 100, 41: 0, 42: 0, 43: 0, 44: 0, 45: 0, 46: 0, 47: 40, 48: 0, 49: 0, 50: 0, 51: 0, 52: 0, 53: 0, 54: 0, 55: 0, 56: 0, 57: 0, 58: 0, 59: 0, 60: 0, 61: 0, 62: 551, 63: 0, 64: 0, 65: 0, 66: 0, 67: 0, 68: 0, 69: 0, 70: 0, 71: 0, 72: 0, 73: 0, 74: 0},
 	}
 
-	sRoleSynRoleData.Recharge = protocols.T_Role_Recharge_Data{
-		Recharges: map[int32]protocols.T_Role_Recharge_Single{},
-	}
+	sRoleSynRoleData.Recharge = rechargeDataForSync(player.PID)
 
 	var roleBagItems = []protocols.T_Role_Item{}
 	err = db.DbManager.FindRoleBagItemsByRoleID(player.PID, &roleBagItems)
@@ -130,20 +191,20 @@ func (p *RoleSynRoleDataRouter) Handle(request iface.IRequest) {
 	}
 
 	// 任务items
+	taskMeta, taskMetaErr := ensureRoleTaskData(player.PID)
+	if taskMetaErr != nil {
+		logrus.Error("ensure role task data: ", taskMetaErr)
+	}
 	var tRoleSingleTask = []protocols.T_Role_SingleTask{}
 	db.DbManager.FindRoleTaskItemsByRoleID(player.PID, &tRoleSingleTask)
+	refreshScoreAchievementTasks(player, tRoleSingleTask)
 	var tRoleSingleTaskMap = make(map[int32]protocols.T_Role_SingleTask, len(tRoleSingleTask))
 	for _, v := range tRoleSingleTask {
 		tRoleSingleTaskMap[v.TaskID] = v
 	}
 	sRoleSynRoleData.RoleTask = protocols.T_Role_Task{
 		Tasks: tRoleSingleTaskMap,
-		Extra: protocols.T_Task_Extra_Data{
-			TaskGroup:          map[int32]protocols.T_Task_Group_Data{},
-			RandTask:           map[int32]protocols.T_Task_Rand_Task_Data{1: {TaskID: 64003}, 2: {TaskID: 66001}, 3: {TaskID: 68002}},
-			ReplaceRandTaskNum: 0,
-			RandTaskHistory:    []protocols.T_Task_Rand_History_Data{},
-		},
+		Extra: roleTaskExtra(taskMeta),
 	}
 
 	sRoleSynRoleData.Exchange = protocols.T_Role_ExchangeData{
@@ -195,7 +256,7 @@ func (p *RoleSynRoleDataRouter) Handle(request iface.IRequest) {
 	}
 
 	// 赛季奖励数据
-	var tSeasonEntityData = db.DbManager.FindRoleSeasonItemBySeasonID(player.PID, 32)
+	var tSeasonEntityData = legendSeasonForSync(player.PID)
 	var roleSeasonForeverScorePrize []models.RoleSeasonForeverScorePrize
 	err = db.DbManager.FindRoleSeasonForeverScorePrizeByRoleID(player.PID, &roleSeasonForeverScorePrize)
 	if err != nil {
@@ -217,7 +278,7 @@ func (p *RoleSynRoleDataRouter) Handle(request iface.IRequest) {
 		return
 	}
 	var roleSeasonScorePrizeMap = make(map[int32]protocols.T_SeasonScorePrizeData, len(roleSeasonScorePrize))
-	for _, v := range roleSeasonForeverScorePrize {
+	for _, v := range roleSeasonScorePrize {
 		roleSeasonScorePrizeMap[v.ID] = protocols.T_SeasonScorePrizeData{
 			IsPrize: v.IsPrize,
 			IsExtra: v.IsExtra,
@@ -483,37 +544,7 @@ func (p *RoleSynRoleDataRouter) Handle(request iface.IRequest) {
 	}
 	sRoleSynRoleData.ChapterData = sRoleSynChapterData
 
-	sRoleSynRoleData.LegendData = protocols.T_Role_LegendData{
-		ChapterInfoMap: map[int32]int32{
-			0:     0,
-			50:    0,
-			100:   0,
-			200:   0,
-			300:   0,
-			400:   0,
-			500:   0,
-			600:   0,
-			800:   0,
-			1000:  0,
-			1200:  0,
-			1600:  0,
-			2000:  0,
-			2500:  0,
-			2800:  0,
-			3000:  0,
-			4000:  0,
-			5000:  0,
-			6000:  0,
-			8000:  0,
-			10000: 0,
-			12000: 0,
-			14000: 0,
-			16000: 0,
-			18000: 0,
-			20000: 0,
-			22000: 0,
-		},
-	}
+	sRoleSynRoleData.LegendData = legendDataForSync(player.PID)
 
 	request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_SynRoleData, sRoleSynRoleData.Encode())
 
@@ -559,6 +590,49 @@ func (p *RoleHeroLevelUpRouter) Handle(request iface.IRequest) {
 	var cRoleHeroLevelUp = protocols.C_Role_HeroLevelUp{}
 	cRoleHeroLevelUp.Decode(bytes.NewBuffer(request.GetData()), player.Key)
 	logrus.Infof("cRoleHeroLevelUp: %#v", cRoleHeroLevelUp)
+
+	if player.FreshStart {
+		var heroItems []protocols.T_Role_Item
+		if err := db.DbManager.FindRoleBagItemsByUUID(player.PID, cRoleHeroLevelUp.ItemUUID, &heroItems); err != nil || len(heroItems) == 0 {
+			request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_HeroLevelUp, (&protocols.S_Role_HeroLevelUp{Errorcode: 1}).Encode())
+			return
+		}
+		hero := heroItems[0]
+		if hero.ItemLevel >= 25 {
+			request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_HeroLevelUp, (&protocols.S_Role_HeroLevelUp{Errorcode: 1}).Encode())
+			return
+		}
+
+		goldCost := hero.ItemLevel * 100
+		fragmentCost := hero.ItemLevel
+		gold := db.DbManager.FindRoleBagItemByItemID(player.PID, 1001)
+		fragment := db.DbManager.FindRoleBagItemByItemID(player.PID, 10000+hero.ItemID)
+		if gold.ItemNum < goldCost || fragment.ItemNum < fragmentCost {
+			request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_HeroLevelUp, (&protocols.S_Role_HeroLevelUp{Errorcode: 1}).Encode())
+			return
+		}
+
+		gold, err = db.DbManager.ChangeRoleBagItemNumByItemID(player.PID, 1001, -goldCost)
+		if err != nil {
+			logrus.Error("deduct gold: ", err)
+			return
+		}
+		fragment, err = db.DbManager.ChangeRoleBagItemNumByItemID(player.PID, 10000+hero.ItemID, -fragmentCost)
+		if err != nil {
+			logrus.Error("deduct hero fragments: ", err)
+			return
+		}
+		if _, err = db.DbManager.UpdateRoleBagItemLevel(player.PID, cRoleHeroLevelUp.ItemUUID); err != nil {
+			logrus.Error("upgrade hero: ", err)
+			return
+		}
+		hero = db.DbManager.FindRoleBagItemByItemID(player.PID, hero.ItemID)
+		request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_SynItemData, (&protocols.S_Role_SynItemData{
+			ChangeItem: []protocols.T_Role_Item{gold, fragment, hero},
+		}).Encode())
+		request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_HeroLevelUp, (&protocols.S_Role_HeroLevelUp{Errorcode: 0}).Encode())
+		return
+	}
 
 	db.DbManager.UpdateRoleBagItemLevel(player.PID, cRoleHeroLevelUp.ItemUUID)
 
@@ -827,6 +901,48 @@ func (p *RoleDrawPrizeRouter) Handle(request iface.IRequest) {
 		Error: 0,
 		Type:  cRoleDrawPrize.Type,
 	}
+	if player.FreshStart && cRoleDrawPrize.Type == 1 {
+		var diamondCost int32
+		switch cRoleDrawPrize.Num {
+		case 1:
+			diamondCost = 10
+		case 10:
+			diamondCost = 90
+		default:
+			sRoleDrawPrize.Error = 1
+			request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_DrawPrize, sRoleDrawPrize.Encode())
+			return
+		}
+
+		diamond := db.DbManager.FindRoleBagItemByItemID(player.PID, 1002)
+		if diamond.ItemNum < diamondCost {
+			sRoleDrawPrize.Error = 1
+			request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_DrawPrize, sRoleDrawPrize.Encode())
+			return
+		}
+		diamond, err = db.DbManager.ChangeRoleBagItemNumByItemID(player.PID, 1002, -diamondCost)
+		if err != nil {
+			logrus.Error("deduct diamonds: ", err)
+			sRoleDrawPrize.Error = 1
+			request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_DrawPrize, sRoleDrawPrize.Encode())
+			return
+		}
+
+		changed := []protocols.T_Role_Item{diamond}
+		for i := int32(0); i < cRoleDrawPrize.Num; i++ {
+			heroID := utils.GetRandomHeroID()
+			sRoleDrawPrize.Prize = append(sRoleDrawPrize.Prize, protocols.T_Reward{DropType: 1, DropID: heroID, DropNum: 1})
+			items, awardErr := db.DbManager.AwardHeroFragments(player.PID, heroID, 1)
+			if awardErr != nil {
+				logrus.Error("award hero fragments: ", awardErr)
+				continue
+			}
+			changed = append(changed, items...)
+		}
+		request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_SynItemData, (&protocols.S_Role_SynItemData{ChangeItem: changed}).Encode())
+		request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_DrawPrize, sRoleDrawPrize.Encode())
+		return
+	}
 	if cRoleDrawPrize.Type == 1 {
 		logrus.Info("抽卡")
 		if cRoleDrawPrize.Num == 1 {
@@ -863,6 +979,41 @@ func (p *RoleCostGetRouter) Handle(request iface.IRequest) {
 	logrus.Infof("%#v", cRoleCostGet)
 
 	var sRoleCostGet = protocols.S_Role_Cost_Get{Errorcode: 0}
+	config, exists := staticdata.CostGetByID(cRoleCostGet.ID)
+	if !exists {
+		sRoleCostGet.Errorcode = 1
+		request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_Cost_Get, sRoleCostGet.Encode())
+		return
+	}
+	count := cRoleCostGet.Count
+	if count <= 0 {
+		count = 1
+	}
+	var allChanged []protocols.T_Role_Item
+	var allPrizes []protocols.T_Reward
+	for i := int32(0); i < count; i++ {
+		changed, enough, err := deductItemInfos(player.PID, config.Cost)
+		if err != nil || !enough {
+			if err != nil {
+				logrus.Error("deduct cost get: ", err)
+			}
+			sRoleCostGet.Errorcode = 1
+			request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_Cost_Get, sRoleCostGet.Encode())
+			return
+		}
+		allChanged = append(allChanged, changed...)
+		awarded, prizes, err := grantItemInfos(player.PID, config.Get)
+		if err != nil {
+			logrus.Error("grant cost get: ", err)
+			sRoleCostGet.Errorcode = 1
+			request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_Cost_Get, sRoleCostGet.Encode())
+			return
+		}
+		allChanged = append(allChanged, awarded...)
+		allPrizes = append(allPrizes, prizes...)
+	}
+	sRoleCostGet.Prize = allPrizes
+	syncRoleItems(request, allChanged)
 	request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_Cost_Get, sRoleCostGet.Encode())
 }
 
@@ -894,6 +1045,25 @@ func (p *RoleCarSkinChangeRouter) Handle(request iface.IRequest) {
 		Errorcode: 0,
 	}
 	request.GetConnection().SendMessage(request.GetMsgType(), protocols.P_Role_Car_Skin_Change, sRoleCarSkinChange.Encode())
+}
+
+// 路由处理-发送卡组血量到服务器
+type RoleSendCarHpToServerRouter struct {
+	net.BaseRouter
+}
+
+func (p *RoleSendCarHpToServerRouter) Handle(request iface.IRequest) {
+	roleID, err := request.GetConnection().GetProperty("roleID")
+	if err != nil {
+		logrus.Error("GetProperty error:", err)
+		return
+	}
+	player := core.WorldMgrObj.GetPlayerByPID(roleID.(int64))
+	var cRoleSendCarHpToServer protocols.C_Role_SendCarHpToServer
+	cRoleSendCarHpToServer.Decode(bytes.NewBuffer(request.GetData()), player.Key)
+	logrus.Infof("send car hp to server: msg_id=%d bytes=%d", request.GetMsgID(), len(request.GetData()))
+	response := protocols.S_Role_SendCarHpToServer{Errorcode: 0}
+	request.GetConnection().SendMessage(request.GetMsgType(), request.GetMsgID(), response.Encode())
 }
 
 // 路由处理-修改英雄皮肤
@@ -931,6 +1101,9 @@ func (p *RoleHeroChangeSkinRouter) Handle(request iface.IRequest) {
 			14: {MaxRound: 310, WinNum: 999, LostNum: 0, TotalWinNum: 999, TotalLostNum: 0, SeriesWinNum: 0, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0},
 			15: {MaxRound: 200, WinNum: 999, LostNum: 0, TotalWinNum: 999, TotalLostNum: 0, SeriesWinNum: 0, SeriesLostNum: 0, WinLostResetNum: 0, AdditionalDayNum: 0}, // 机械迷城
 		},
+	}
+	if player.FreshStart {
+		tInformationData.FightData = freshStartFightData()
 	}
 	var roleHeroSkin = []models.RoleHeroSkin{}
 	db.DbManager.FindRoleHeroSkinByRoleID(player.PID, &roleHeroSkin)
